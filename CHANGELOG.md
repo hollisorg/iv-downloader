@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.1 (2026-12-05)
 
 - **Premiere-ready (on by default).** Some sites, Facebook above all, now serve their videos only as AV1,
   which Premiere Pro can't open: it imports just the sound and says "unsupported video compression type
