@@ -7,6 +7,12 @@ import { probe } from './probe'
 import { DownloadQueue } from './queue'
 import { initUpdater, updateState } from './updater'
 
+// Test copies only: IV_DOWNLOADER_DATA points settings, queue and yt-dlp at a scratch folder so a test
+// never reads or changes the person's real data. Unset in normal use.
+if (process.env.IV_DOWNLOADER_DATA && path.isAbsolute(process.env.IV_DOWNLOADER_DATA)) {
+  app.setPath('userData', process.env.IV_DOWNLOADER_DATA)
+}
+
 // ---------- settings ----------
 
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json')
@@ -18,6 +24,8 @@ const defaults = () => ({
   concurrency: 2,
   subtitles: false,
   embedMeta: true,
+  // Convert AV1 / VP9 / Opus downloads to H.264 + AAC .mp4 so they open in Premiere and other editors.
+  editorReady: true,
   // Sign-in for private / members-only videos: yt-dlp reads cookies locally; nothing leaves the machine.
   signIn: { mode: 'none', browser: 'firefox', file: null }
 })
@@ -42,6 +50,7 @@ function saveSettings(patch) {
   }
   if (typeof patch.subtitles === 'boolean') next.subtitles = patch.subtitles
   if (typeof patch.embedMeta === 'boolean') next.embedMeta = patch.embedMeta
+  if (typeof patch.editorReady === 'boolean') next.editorReady = patch.editorReady
   if (patch.signIn && typeof patch.signIn === 'object') {
     const s = { ...next.signIn }
     if (['none', 'browser', 'file'].includes(patch.signIn.mode)) s.mode = patch.signIn.mode

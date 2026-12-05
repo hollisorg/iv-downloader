@@ -21,6 +21,7 @@ jobs:
           cache: npm
 
       - run: npm ci
+      - run: node --test test/editready.test.mjs test/newsletter.test.mjs
       - run: npx electron-vite build
       - run: npx electron-builder --win --x64 --dir --publish never
 

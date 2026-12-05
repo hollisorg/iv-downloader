@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- **Premiere-ready (on by default).** Some sites, Facebook above all, now serve their videos only as AV1,
+  which Premiere Pro can't open: it imports just the sound and says "unsupported video compression type
+  av01". After each download, IV Downloader now checks the file and, if the video isn't H.264 (AV1, VP9)
+  or the sound isn't AAC (Opus), converts it to an H.264 + AAC .mp4 at the same size and frame rate,
+  keeping the cover picture, subtitles and details. Files that are already H.264 are left alone. The queue
+  shows "Making Premiere-ready" with a percentage, then what changed (for example "AV1 → H.264").
+  Turn the new Premiere-ready switch off under the format picker to keep files exactly as the site sends them.
+
 ## 0.3.0 (2026-11-19)
 
 - **Join The IV Newsletter.** A Newsletter link in the status bar opens a box to join The IV Newsletter: one

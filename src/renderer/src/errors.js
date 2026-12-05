@@ -34,6 +34,11 @@ export function explain(message, url) {
   const m = String(message)
   const rule = (kind, title, body) => ({ kind, title, body, detail: m })
 
+  if (/^Downloaded, but making it Premiere-ready failed/.test(m)) {
+    return rule('convert', 'Saved, but not converted for Premiere.',
+      'The original file is in your folder. Retry to try the conversion again, or turn off Premiere-ready to keep the file as it comes.')
+  }
+
   if (/sign in|log ?in|logged-in|private video|members[- ]only|join this channel|age[- ](restricted|gated)|confirm your age|inappropriate|cookies|account credentials/i.test(m)) {
     return rule('login', `${site} wants you signed in for this one.`,
       `Log in to ${site} in your web browser, then let IV Downloader borrow that login. Your password never leaves your computer.`)

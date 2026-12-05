@@ -4,7 +4,8 @@ import { EventEmitter } from 'node:events'
 import { randomUUID } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import { runYtdlp, killTree, lastError } from './engine'
+import { runYtdlp, killTree, lastError, ffmpegDir } from './engine'
+import { makeEditorReady } from './editready'
 import { argsForChoice, describeChoice } from './formats'
 import { validateUrl, vimeoPlayerUrl, isVimeoLoginWall } from './probe'
 
@@ -99,6 +100,7 @@ export class DownloadQueue extends EventEmitter {
           filepath: typeof raw.filepath === 'string' ? raw.filepath : null,
           size: Number.isFinite(raw.size) ? raw.size : null,
           error: typeof raw.error === 'string' ? raw.error : null,
+          converted: typeof raw.converted === 'string' ? raw.converted : null,
           resumed: false,
           addedAt: Number(raw.addedAt) || Date.now()
         }
@@ -123,7 +125,11 @@ export class DownloadQueue extends EventEmitter {
     const settings = this.getSettings()
     for (const req of requests) {
       const url = validateUrl(req.url)
-      const options = { subtitles: Boolean(req.options?.subtitles), embedMeta: Boolean(req.options?.embedMeta) }
+      const options = {
+        subtitles: Boolean(req.options?.subtitles),
+        embedMeta: Boolean(req.options?.embedMeta),
+        editorReady: Boolean(req.options?.editorReady)
+      }
       argsForChoice(req.choice, options) // throws on a bad choice before anything is queued
       this.items.push({
         id: randomUUID(),
@@ -169,6 +175,7 @@ export class DownloadQueue extends EventEmitter {
     item.part = 0
     item.progress = null
     item.error = null
+    item.converted = null
     const controller = new AbortController()
 
     let args
@@ -204,8 +211,12 @@ export class DownloadQueue extends EventEmitter {
     this.changed(true)
 
     done
-      .then(({ code, stderr }) => {
+      .then(async ({ code, stderr }) => {
         // A cancel that lands after yt-dlp already finished still leaves a complete file.
+        if (code === 0 && item.options?.editorReady && item.filepath && item.status !== 'canceled') {
+          await this.editorReady(item, controller.signal)
+          if (item.status === 'error' || item.status === 'canceled') return
+        }
         if (code === 0) {
           item.status = 'done'
           item.stage = 'Saved'
@@ -241,6 +252,31 @@ export class DownloadQueue extends EventEmitter {
         this.changed(true)
         this.pump()
       })
+  }
+
+  // Convert AV1 / VP9 / Opus downloads to H.264 + AAC .mp4 so Premiere and other editors open them.
+  async editorReady(item, signal) {
+    item.status = 'processing'
+    item.stage = 'Making Premiere-ready'
+    item.progress = { percent: 0 }
+    this.changed(true)
+    try {
+      const result = await makeEditorReady(item.filepath, {
+        ffmpegDir: ffmpegDir(),
+        signal,
+        onProgress: (percent) => {
+          item.progress = { percent }
+          this.changed()
+        }
+      })
+      item.filepath = result.file
+      if (result.converted) item.converted = result.video ? `${codecName(result.from)} → H.264` : 'Remuxed for editors'
+    } catch (err) {
+      if (item.status === 'canceled') return
+      item.status = 'error'
+      item.stage = null
+      item.error = `Downloaded, but making it Premiere-ready failed: ${err.message}. The original file is kept in the folder.`
+    }
   }
 
   onLine(item, line) {
@@ -289,7 +325,10 @@ export class DownloadQueue extends EventEmitter {
     } else if (item.status === 'downloading' || item.status === 'processing') {
       item.status = 'canceled'
       const run = this.running.get(id)
-      if (run) killTree(run.child)
+      if (run) {
+        killTree(run.child)
+        run.controller.abort() // also stops a Premiere-ready conversion
+      }
     }
     item.stage = null
     item.resumed = false
@@ -325,6 +364,10 @@ export class DownloadQueue extends EventEmitter {
     this.save()
     for (const { child } of this.running.values()) killTree(child)
   }
+}
+
+function codecName(c = '') {
+  return { av1: 'AV1', vp9: 'VP9', vp8: 'VP8', hevc: 'H.265', h264: 'H.264' }[c] || c.toUpperCase()
 }
 
 function postprocessorLabel(name = '') {
