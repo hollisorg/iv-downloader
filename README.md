@@ -27,8 +27,8 @@ that [yt-dlp](https://github.com/yt-dlp/yt-dlp) supports. Paste a link, pick a f
 - **Paste a link.** Fetch reads the title, thumbnail and every available format without downloading
   anything. A link already on your clipboard is offered as a one-click chip.
 - **Pick a format.** Best, 2160p (4K) down to 360p (only the sizes the video actually has), MP3 or M4A
-  audio, or any raw stream under *All formats*. Video presets prefer H.264 MP4, so files drop
-  straight into Premiere and other editors. Toggles embed subtitles, the thumbnail and metadata.
+  audio, or any raw stream under *All formats*. Video presets prefer H.264 MP4, and Premiere-ready (on by
+  default) converts AV1 or VP9 downloads to H.264 MP4, so files drop straight into Premiere and other editors. Toggles embed subtitles, the thumbnail and metadata.
 - **Whole playlists and channels.** Tick the videos you want and queue them all in one go.
 - **A real queue.** Run 1–5 downloads at once with live progress, speed and time left. Cancel, retry,
   play or show in folder. The queue is saved and picks up where it left off after a restart.

@@ -32,7 +32,7 @@ export default function Picker({ info, settings, onSettings, onAdd, onDismiss })
     () => new Set(isPlaylist && info.entries.length <= 50 ? info.entries.map((e) => e.url) : [])
   )
 
-  const options = { subtitles: settings.subtitles, embedMeta: settings.embedMeta }
+  const options = { subtitles: settings.subtitles, embedMeta: settings.embedMeta, editorReady: settings.editorReady !== false }
   const presets = videoPresets(isPlaylist ? 0 : info.maxHeight)
 
   const add = () => {
@@ -96,6 +96,12 @@ export default function Picker({ info, settings, onSettings, onAdd, onDismiss })
             label="Thumbnail + metadata"
             checked={settings.embedMeta}
             onChange={(v) => onSettings({ embedMeta: v })}
+          />
+          <Toggle
+            label="Premiere-ready (H.264)"
+            title="Converts AV1 and VP9 video to H.264 .mp4 after downloading, so it opens in Premiere Pro and other editors"
+            checked={settings.editorReady !== false}
+            onChange={(v) => onSettings({ editorReady: v })}
           />
         </div>
         <button className="btn btn-primary btn-lg" onClick={add} disabled={count === 0}>
@@ -215,9 +221,9 @@ function EntryList({ entries, picked, setPicked }) {
   )
 }
 
-function Toggle({ label, checked, disabled, onChange }) {
+function Toggle({ label, title, checked, disabled, onChange }) {
   return (
-    <label className={`toggle ${disabled ? 'toggle-off' : ''}`}>
+    <label className={`toggle ${disabled ? 'toggle-off' : ''}`} title={title}>
       <input
         type="checkbox"
         checked={checked && !disabled}

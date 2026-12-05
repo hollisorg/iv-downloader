@@ -152,7 +152,8 @@ function QueueItem({ item }) {
   const { status, progress } = item
   const live = status === 'downloading' || status === 'processing'
   const percent = status === 'done' ? 100 : progress?.percent ?? null
-  const indeterminate = status === 'processing' || (status === 'downloading' && percent == null)
+  const converting = status === 'processing' && item.stage === 'Making Premiere-ready'
+  const indeterminate = (status === 'processing' && !converting) || (status === 'downloading' && percent == null)
 
   const detail = []
   if (status === 'downloading') {
@@ -162,8 +163,10 @@ function QueueItem({ item }) {
     if (progress?.eta != null) detail.push(`${duration(progress.eta)} left`)
   } else if (status === 'processing') {
     detail.push(item.stage)
-  } else if (status === 'done' && item.size) {
-    detail.push(bytes(item.size))
+    if (converting && percent != null) detail.push(`${percent.toFixed(0)}%`)
+  } else if (status === 'done') {
+    if (item.size) detail.push(bytes(item.size))
+    if (item.converted) detail.push(item.converted)
   }
 
   return (

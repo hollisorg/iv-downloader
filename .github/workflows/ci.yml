@@ -21,6 +21,7 @@ jobs:
           cache: npm
 
       - run: npm ci
+      - run: node --test test/editready.test.mjs test/newsletter.test.mjs
       - run: npx electron-vite build
       - run: npx electron-builder --win --x64 --dir --publish never
 
@@ -58,6 +59,8 @@ jobs:
       # nonfree ffmpeg builds for pinned GPL ones.
       - run: npm ci
       - run: node scripts/mac-ffmpeg.mjs
+      # Premiere-ready conversion with the Mac ffmpeg that ships (AV1/VP9 in, H.264 out).
+      - run: node --test test/editready.test.mjs
       - run: npx electron-vite build
 
       # Ad-hoc signed ("-"): enough for macOS to run it. Not a Developer ID signature, so Gatekeeper
