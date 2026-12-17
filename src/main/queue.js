@@ -8,6 +8,7 @@ import { runYtdlp, killTree, lastError, ffmpegDir } from './engine'
 import { makeEditorReady } from './editready'
 import { argsForChoice, describeChoice } from './formats'
 import { validateUrl, vimeoPlayerUrl, isVimeoLoginWall } from './probe'
+import { afterDownloadError, SIGN_IN_UNREADABLE } from '../shared/signin'
 
 const PROGRESS = 'IVPROG '
 const POSTPROC = 'IVPOST '
@@ -101,6 +102,9 @@ export class DownloadQueue extends EventEmitter {
           size: Number.isFinite(raw.size) ? raw.size : null,
           error: typeof raw.error === 'string' ? raw.error : null,
           converted: typeof raw.converted === 'string' ? raw.converted : null,
+          // Set when the browser's sign-in could not be read and the download ran without it.
+          noSignIn: raw.noSignIn === true,
+          signInSkipped: typeof raw.signInSkipped === 'string' ? raw.signInSkipped : null,
           resumed: false,
           addedAt: Number(raw.addedAt) || Date.now()
         }
@@ -179,10 +183,12 @@ export class DownloadQueue extends EventEmitter {
     const controller = new AbortController()
 
     let args
+    let signIn = []
     try {
+      signIn = item.noSignIn ? [] : this.extraArgs()
       args = [
         ...argsForChoice(item.choice, item.options),
-        ...this.extraArgs(),
+        ...signIn,
         '--newline',
         '--progress',
         '--no-warnings',
@@ -238,9 +244,18 @@ export class DownloadQueue extends EventEmitter {
             item.stage = null
             return
           }
+          // Chrome and Edge lock their sign-in on Windows: run it once more without one.
+          const next = afterDownloadError({ error, usedSignIn: signIn.length > 0, triedPlain: Boolean(item.noSignIn) })
+          if (next === 'plain') {
+            item.noSignIn = true
+            item.signInSkipped = error
+            item.status = 'queued'
+            item.stage = null
+            return
+          }
           item.status = 'error'
           item.stage = null
-          item.error = error
+          item.error = next === 'unreadable' ? `${SIGN_IN_UNREADABLE}: ${item.signInSkipped || error}` : error
         }
       })
       .catch((err) => {
@@ -340,6 +355,8 @@ export class DownloadQueue extends EventEmitter {
     if (!item || !['error', 'canceled'].includes(item.status)) return
     item.status = 'queued'
     item.error = null
+    item.noSignIn = false // Sign-in may have been changed since; try it again
+    item.signInSkipped = null
     item.outDir = this.getSettings().downloadDir
     this.changed(true)
     this.pump()

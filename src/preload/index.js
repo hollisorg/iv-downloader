@@ -14,7 +14,10 @@ contextBridge.exposeInMainWorld('iv', {
   engine: {
     status: () => ipcRenderer.invoke('engine:status'),
     install: () => ipcRenderer.invoke('engine:install'),
-    onProgress: on('engine:progress')
+    onProgress: on('engine:progress'),
+    // { installed, latest, available }: a newer official yt-dlp is out
+    update: () => ipcRenderer.invoke('engine:update'),
+    onUpdate: on('engine:update')
   },
   app: {
     update: () => ipcRenderer.invoke('update:state'),

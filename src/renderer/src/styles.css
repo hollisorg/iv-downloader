@@ -872,6 +872,13 @@ button.frow-on:hover {
   color: var(--red);
 }
 
+.qnote {
+  margin: 0 0 6px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--paper-dim);
+}
+
 .qerror {
   margin: 0 0 6px;
   font-size: 12.5px;
@@ -945,6 +952,50 @@ button.frow-on:hover {
 .statusbar .update-ready:hover {
   background: var(--paper);
   color: var(--ink);
+}
+
+.engine-nudge {
+  position: fixed;
+  right: 16px;
+  bottom: 44px;
+  z-index: 9;
+  width: min(340px, calc(100vw - 32px));
+  padding: 16px 18px;
+  background: #1c1518;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--pink);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+}
+
+.engine-nudge .label {
+  margin: 0 0 6px;
+}
+
+.engine-nudge-title {
+  margin: 0 0 6px;
+  font-weight: 600;
+  color: var(--paper);
+}
+
+.engine-nudge-body {
+  margin: 0 0 12px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--paper-dim);
+}
+
+.engine-nudge .bar {
+  margin-bottom: 12px;
+}
+
+.engine-nudge-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.engine-nudge-actions .btn {
+  height: 40px;
 }
 
 .statusbar .warn {

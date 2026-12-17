@@ -167,6 +167,33 @@ async function latestRelease(assetName) {
   }
 }
 
+// The newest official yt-dlp version on GitHub, for the "new engine" prompt. Downloads nothing.
+export async function latestVersion() {
+  const assetName = ASSET_BY_PLATFORM[process.platform]
+  if (!assetName) return null
+  return (await latestRelease(assetName)).tag
+}
+
+// Windows can't replace yt-dlp.exe while it runs (a version check, or an antivirus scan of the new file).
+// Try for a few seconds, then leave the old engine in place and say so.
+async function swapIn(tmp, target) {
+  for (let i = 0; ; i++) {
+    try {
+      fs.renameSync(tmp, target)
+      return
+    } catch (err) {
+      if (!['EPERM', 'EBUSY', 'EACCES'].includes(err.code) || i >= 12) {
+        fs.rmSync(tmp, { force: true })
+        if (err.code === 'EPERM' || err.code === 'EBUSY' || err.code === 'EACCES') {
+          throw new Error('The engine was in use, so it could not be replaced. Wait for anything that is reading a link to finish, then update the engine again')
+        }
+        throw err
+      }
+      await new Promise((r) => setTimeout(r, 400))
+    }
+  }
+}
+
 // net.fetch hides where a redirect went; net.request reports it before following.
 function redirectTarget(url) {
   return new Promise((resolve, reject) => {
@@ -225,7 +252,7 @@ export async function installLatest(onProgress = () => {}, currentVersion = null
   fs.mkdirSync(binDir(), { recursive: true })
   const tmp = `${ytdlpPath()}.download`
   fs.writeFileSync(tmp, Buffer.concat(chunks), { mode: 0o755 })
-  fs.renameSync(tmp, ytdlpPath())
+  await swapIn(tmp, ytdlpPath())
   onProgress({ phase: 'done', percent: 100 })
   return release.tag
 }
