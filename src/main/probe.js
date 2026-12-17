@@ -1,5 +1,6 @@
 // Read a link's metadata (title, formats, playlist entries) without downloading anything.
 import { runYtdlp, lastError } from './engine'
+import { readWithSignIn } from '../shared/signin'
 
 export function validateUrl(raw) {
   let url
@@ -59,13 +60,18 @@ function pickThumb(info) {
   return thumbs.at(-1)?.url ?? null
 }
 
-export async function probe(rawUrl, extraArgs = []) {
-  const url = validateUrl(rawUrl)
-  const read = (target) => runYtdlp(['-J', '--flat-playlist', '--no-warnings', ...extraArgs, '--', target]).done
+// Read a link once with the given sign-in arguments, swapping a Vimeo login wall for its player link.
+async function readInfo(url, extraArgs, run) {
+  const read = (target) => run(['-J', '--flat-playlist', '--no-warnings', ...extraArgs, '--', target]).done
   let { code, stdout, stderr } = await read(url)
   const player = code !== 0 && isVimeoLoginWall(lastError(stderr)) && vimeoPlayerUrl(url)
   if (player) ({ code, stdout, stderr } = await read(player))
-  if (code !== 0) throw new Error(lastError(stderr))
+  return code === 0 ? { stdout } : { error: lastError(stderr) }
+}
+
+export async function probe(rawUrl, extraArgs = [], run = runYtdlp) {
+  const url = validateUrl(rawUrl)
+  const { stdout, signInSkipped } = await readWithSignIn(url, extraArgs, (u, a) => readInfo(u, a, run))
 
   const info = JSON.parse(stdout)
   const isPlaylist = info._type === 'playlist' || Array.isArray(info.entries)
@@ -87,6 +93,7 @@ export async function probe(rawUrl, extraArgs = []) {
       uploader: info.uploader || info.channel || null,
       extractor: info.extractor_key || info.extractor || null,
       thumbnail: pickThumb(info) || entries[0]?.thumbnail || null,
+      signInSkipped,
       entries
     }
   }
@@ -108,6 +115,7 @@ export async function probe(rawUrl, extraArgs = []) {
     isLive: Boolean(info.is_live),
     maxHeight: Math.max(0, ...formats.map((f) => f.height || 0)),
     hasSubtitles: Object.keys(info.subtitles || {}).length > 0,
+    signInSkipped,
     formats
   }
 }

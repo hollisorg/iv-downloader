@@ -1,5 +1,6 @@
 // Turn yt-dlp's error text into a plain-language title and next step.
 // The raw message is kept as `detail` for anyone who wants it.
+import { isCookieReadError, missingBrowser } from '../../shared/signin.js'
 
 const SITES = {
   'youtube.com': 'YouTube',
@@ -37,6 +38,16 @@ export function explain(message, url) {
   if (/^Downloaded, but making it Premiere-ready failed/.test(m)) {
     return rule('convert', 'Saved, but not converted for Premiere.',
       'The original file is in your folder. Retry to try the conversion again, or turn off Premiere-ready to keep the file as it comes.')
+  }
+
+  // The browser in Sign-in couldn't be read at all. Links that don't need a login are already read
+  // without it, so reaching here means this one does.
+  if (isCookieReadError(m)) {
+    const missing = missingBrowser(m)
+    return rule('cookies', `${site} wants you signed in, and IV Downloader can’t read that browser’s sign-in.`,
+      missing
+        ? `Sign-in is set to ${missing[0].toUpperCase()}${missing.slice(1)}, which isn’t on this computer. Log in to ${site} in Firefox and use Firefox below, or pick a cookies.txt file in Sign-in.`
+        : `Chrome and Edge on Windows lock their sign-in so other apps can’t read it. Log in to ${site} in Firefox and use Firefox below, or pick a cookies.txt file in Sign-in.`)
   }
 
   if (/sign in|log ?in|logged-in|private video|members[- ]only|join this channel|age[- ](restricted|gated)|confirm your age|inappropriate|cookies|account credentials/i.test(m)) {

@@ -2,7 +2,8 @@ import { createNewsletter, fileStore, registerNewsletter } from './newsletter'
 import { app, BrowserWindow, clipboard, dialog, ipcMain, shell } from 'electron'
 import fs from 'node:fs'
 import path from 'node:path'
-import { ffmpegDir, denoPath, installedVersion, installLatest } from './engine'
+import { ffmpegDir, denoPath, installedVersion, installLatest, latestVersion } from './engine'
+import { isNewerEngine, ENGINE_CHECK_EVERY_MS } from '../shared/engineversion'
 import { probe } from './probe'
 import { DownloadQueue } from './queue'
 import { initUpdater, updateState } from './updater'
@@ -137,11 +138,39 @@ function createWindow() {
 // ---------- IPC ----------
 
 async function engineStatus() {
+  if (installing) await installing.catch(() => {}) // don't start yt-dlp while its file is being replaced
   return {
     ytdlp: await installedVersion(),
     ffmpeg: Boolean(ffmpegDir()),
     deno: Boolean(denoPath())
   }
+}
+
+// yt-dlp ships fixes for YouTube and other sites almost every week. Ask GitHub for the newest version at start
+// and every few hours (at most hourly, so installs keep their share of GitHub's anonymous limit), and tell the
+// window when it is newer than the installed one. Nothing is downloaded until the person clicks Update engine.
+let latestEngine = { version: null, checkedAt: 0, error: null }
+let lastEngineState = { installed: null, latest: null, available: false }
+
+async function engineUpdateState({ refresh = false } = {}) {
+  // While the engine is being replaced, running it to read its version would lock the file.
+  if (installing) return lastEngineState
+  if (refresh && Date.now() - latestEngine.checkedAt > 60 * 60 * 1000) {
+    try {
+      latestEngine = { version: await latestVersion(), checkedAt: Date.now(), error: null }
+    } catch (err) {
+      latestEngine = { ...latestEngine, checkedAt: Date.now(), error: err.message } // offline: say nothing
+    }
+  }
+  const installed = await installedVersion()
+  lastEngineState = { installed, latest: latestEngine.version, available: isNewerEngine(latestEngine.version, installed) }
+  return lastEngineState
+}
+
+async function checkEngineUpdate(opts) {
+  const state = await engineUpdateState(opts)
+  send('engine:update', state)
+  return state
 }
 
 let installing = null
@@ -158,6 +187,7 @@ function installEngine() {
     } finally {
       queue.setReady(Boolean(await installedVersion()))
       installing = null
+      checkEngineUpdate().catch(() => {}) // the prompt goes away once the new engine is in
     }
   })()
   return installing.then(engineStatus)
@@ -177,8 +207,12 @@ function registerIpc() {
 
   ipcMain.handle('engine:status', engineStatus)
   ipcMain.handle('engine:install', installEngine)
+  ipcMain.handle('engine:update', () => engineUpdateState())
 
-  ipcMain.handle('probe', (_e, url) => probe(url, signInArgs()))
+  ipcMain.handle('probe', async (_e, url) => {
+    if (installing) throw new Error('The engine is updating. Try again in a few seconds')
+    return probe(url, signInArgs())
+  })
 
   ipcMain.handle('queue:list', () => queue.snapshot())
   ipcMain.handle('queue:add', (_e, requests) => {
@@ -243,6 +277,8 @@ app.whenReady().then(async () => {
   updater = initUpdater((state) => send('update:changed', state))
   // Resume saved downloads once the engine is known to be there (first run installs it first).
   queue.setReady(Boolean(await installedVersion()))
+  checkEngineUpdate({ refresh: true }).catch(() => {})
+  setInterval(() => checkEngineUpdate({ refresh: true }).catch(() => {}), ENGINE_CHECK_EVERY_MS)
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
   })

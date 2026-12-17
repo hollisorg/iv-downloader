@@ -60,6 +60,11 @@ export default function Picker({ info, settings, onSettings, onAdd, onDismiss })
           </p>
           <h2 className="title">{info.title}</h2>
           {info.uploader && <p className="by">{info.uploader}</p>}
+          {info.signInSkipped && (
+            <p className="hint" title={info.signInSkipped}>
+              Read without sign-in: the browser in Sign-in couldn’t be read. Public videos don’t need it.
+            </p>
+          )}
         </div>
         <button className="icon-btn" onClick={onDismiss} aria-label="Dismiss">
           ×

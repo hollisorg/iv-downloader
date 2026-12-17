@@ -1,5 +1,6 @@
 import { bytes, duration } from '../format'
 import { explain } from '../errors'
+import { LOCKED_ON_WINDOWS } from '../../../shared/signin'
 
 const isMac = window.iv.platform === 'darwin'
 
@@ -12,6 +13,10 @@ export const BROWSERS = [
   ['opera', 'Opera'],
   ['vivaldi', 'Vivaldi']
 ]
+
+// Chrome and Edge on Windows lock their sign-in (app-bound encryption); yt-dlp can't read it.
+const lockedHere = (id) => window.iv.platform === 'win32' && LOCKED_ON_WINDOWS.includes(id)
+export const browserLabel = (id, name) => (lockedHere(id) ? `${name} (locked)` : name)
 
 // Sign-in lets yt-dlp use your existing logins (private, age-gated or members-only videos).
 // Cookies are read locally by yt-dlp; the app never stores or sends them anywhere.
@@ -33,7 +38,7 @@ function SignIn({ settings, onSettings }) {
         <option value="none">Off</option>
         {BROWSERS.map(([id, name]) => (
           <option key={id} value={id}>
-            {name}
+            {browserLabel(id, name)}
           </option>
         ))}
         <option value="file">{fileName ? `File: ${fileName}` : 'cookies.txt file…'}</option>
@@ -49,6 +54,10 @@ function signInHint(signIn) {
   }
   if (isMac) {
     return 'macOS will ask to let IV Downloader use the browser’s saved key in your keychain. Click Allow. If sign-in still fails, use Firefox or a cookies.txt file.'
+  }
+  if (lockedHere(signIn.browser)) {
+    const name = BROWSERS.find(([b]) => b === signIn.browser)?.[1]
+    return `${name} on Windows locks its sign-in, so IV Downloader can’t use it. Public videos still download without it. For private or members-only videos, use Firefox or a cookies.txt file.`
   }
   return 'Chromium browsers lock their cookies while open and newer Chrome/Edge builds encrypt them. If sign-in fails, close the browser, or use Firefox or a cookies.txt file.'
 }
@@ -143,7 +152,10 @@ function QueueError({ item }) {
   const { kind, title, body, detail } = explain(item.error, item.url)
   return (
     <p className="qerror" title={detail}>
-      {title} {kind === 'login' ? 'Set Sign-in above to the browser you’re logged in with, then Retry.' : body}
+      {title}{' '}
+      {kind === 'cookies'
+        ? 'Set Sign-in above to Firefox (logged in) or a cookies.txt file, then Retry.'
+        : kind === 'login' ? 'Set Sign-in above to the browser you’re logged in with, then Retry.' : body}
     </p>
   )
 }
@@ -191,6 +203,11 @@ function QueueItem({ item }) {
           </div>
         )}
         {status === 'error' && <QueueError item={item} />}
+        {item.signInSkipped && status !== 'error' && (
+          <p className="qnote" title={item.signInSkipped}>
+            {status === 'done' ? 'Saved' : 'Downloading'} without sign-in: the browser’s sign-in couldn’t be read.
+          </p>
+        )}
         <div className="qactions">
           {(live || status === 'queued') && (
             <button className="link-btn mono" onClick={() => window.iv.queue.cancel(item.id)}>

@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+- **New engine? IV Downloader tells you.** yt-dlp, the engine that reads the sites, gets fixes for YouTube
+  and other sites almost every week. IV Downloader now checks GitHub for a newer official engine when it opens
+  and every six hours. When there is one, a card says which version is out and which you have, with an
+  Update engine button, and the Update engine button in the status bar lights up with the new version.
+  Later hides the card until the next engine; the status bar button stays lit. Nothing is downloaded until
+  you click. Updating also waits a moment if Windows still has the old engine open, instead of failing.
+- **Chrome and Edge sign-in no longer stop every download.** Chrome and Edge on Windows now lock their
+  sign-in so other apps can't read it, and with Sign-in set to either of them every link failed with
+  "Something went wrong reading that link". IV Downloader now reads and downloads the link again without
+  sign-in when the browser's sign-in can't be read, and says so under the title and in the queue. Public
+  videos work as before. A video that really needs a login gets a plain message pointing to Firefox or a
+  cookies.txt file. In Sign-in, Chrome and Edge are marked "(locked)" on Windows.
+
 ## 0.3.1 (2026-12-05)
 
 - **Premiere-ready (on by default).** Some sites, Facebook above all, now serve their videos only as AV1,

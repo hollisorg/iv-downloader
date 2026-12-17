@@ -10,6 +10,14 @@ export default function Engine({ engine, onEngine }) {
 
   const [update, setUpdate] = useState(null)
   const [newsletter, setNewsletter] = useState(false)
+  // A newer official yt-dlp on GitHub: { installed, latest, available }.
+  const [engineUpdate, setEngineUpdate] = useState(null)
+  const [later, setLater] = useState(() => localStorage.getItem(LATER_KEY))
+
+  useEffect(() => {
+    window.iv.engine.update().then(setEngineUpdate)
+    return window.iv.engine.onUpdate(setEngineUpdate)
+  }, [])
 
   useEffect(() => window.iv.engine.onProgress(setProgress), [])
   useEffect(() => {
@@ -26,6 +34,7 @@ export default function Engine({ engine, onEngine }) {
       const status = await window.iv.engine.install()
       onEngine(status)
       if (isUpdate) setNote(status.ytdlp === before ? 'Already current' : `Updated to ${status.ytdlp}`)
+      setEngineUpdate(await window.iv.engine.update())
     } catch (err) {
       setError(String(err?.message || err).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''))
     } finally {
@@ -42,6 +51,13 @@ export default function Engine({ engine, onEngine }) {
   }, [engine])
 
   const missing = engine && !engine.ytdlp
+  const newEngine = engineUpdate?.available && engine?.ytdlp ? engineUpdate.latest : null
+  const showPrompt = newEngine && (later !== newEngine || progress || error)
+  const notNow = () => {
+    localStorage.setItem(LATER_KEY, newEngine)
+    setLater(newEngine)
+    setError(null)
+  }
 
   return (
     <>
@@ -70,6 +86,33 @@ export default function Engine({ engine, onEngine }) {
         </div>
       )}
 
+      {showPrompt && !missing && (
+        <aside className="engine-nudge" role="status" aria-live="polite">
+          <p className="mono label">New engine</p>
+          <p className="engine-nudge-title">yt-dlp {newEngine} is out.</p>
+          <p className="engine-nudge-body">
+            You have {engine.ytdlp}. The engine gets fixes for YouTube and other sites almost every week. Update it
+            to keep links working and get the newest site support. It takes a few seconds.
+          </p>
+          {progress && (
+            <div className="bar">
+              <span style={{ width: `${progress.percent || 2}%` }} />
+            </div>
+          )}
+          {error && <p className="qerror">{error}</p>}
+          <div className="engine-nudge-actions">
+            <button className="btn btn-primary" onClick={() => install(true)} disabled={Boolean(progress)}>
+              {progress ? 'Updating…' : 'Update engine'}
+            </button>
+            {!progress && (
+              <button className="link-btn mono" onClick={notNow}>
+                Later
+              </button>
+            )}
+          </div>
+        </aside>
+      )}
+
       <footer className="statusbar mono">
         <AppVersion update={update} />
         <span>
@@ -90,8 +133,13 @@ export default function Engine({ engine, onEngine }) {
           Licenses
         </button>
         {engine?.ytdlp && (
-          <button className="link-btn mono" onClick={() => install(true)} disabled={Boolean(progress)}>
-            {progress ? 'Checking…' : 'Update engine'}
+          <button
+            className={`link-btn mono ${newEngine ? 'update-ready' : ''}`}
+            onClick={() => install(true)}
+            disabled={Boolean(progress)}
+            title={newEngine ? `yt-dlp ${newEngine} is out` : undefined}
+          >
+            {progress ? 'Checking…' : newEngine ? `Update engine to ${newEngine}` : 'Update engine'}
           </button>
         )}
       </footer>
@@ -99,6 +147,9 @@ export default function Engine({ engine, onEngine }) {
     </>
   )
 }
+
+// "Later" hides the prompt until the next yt-dlp version; the status bar button stays lit.
+const LATER_KEY = 'iv-engine-later'
 
 function AppVersion({ update }) {
   if (!update) return null
