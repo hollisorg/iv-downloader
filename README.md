@@ -56,8 +56,8 @@ that [yt-dlp](https://github.com/yt-dlp/yt-dlp) supports. Paste a link, pick a f
 
 1. [Download `IV-Downloader-Setup.exe`](https://github.com/hollisorg/iv-downloader/releases/latest/download/IV-Downloader-Setup.exe)
    (Windows 10 or 11, 64-bit, about 200 MB).
-2. Run it. The installer isn't code-signed yet, so Windows may show **"Windows protected your PC"**.
-   Click **More info → Run anyway**.
+2. Run it. The installer is signed by Hollis Organization Inc. If Windows still asks first, click **More info**,
+   check the publisher reads **Hollis Organization Inc**, then click **Run anyway**.
 3. It installs for your user only, with no admin rights needed, and adds Start menu and desktop shortcuts.
    Downloads go to `Downloads\IV Downloads` unless you pick another folder.
 
